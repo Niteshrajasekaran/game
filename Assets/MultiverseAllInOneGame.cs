@@ -227,6 +227,27 @@ public class MultiverseAllInOneGame : NetworkBehaviour
         return string.IsNullOrWhiteSpace(playerUsername) ? heroGender : playerUsername.Trim();
     }
 
+    private static MultiverseAllInOneGame activeInstance;
+
+    void Awake()
+    {
+        // The sample scene currently contains multiple copies of this controller.
+        // Keep one active instance so movement, UI, and input are not processed more than once.
+        if (activeInstance != null && activeInstance != this)
+        {
+            enabled = false;
+            return;
+        }
+
+        activeInstance = this;
+    }
+
+    void OnDestroy()
+    {
+        if (activeInstance == this)
+            activeInstance = null;
+    }
+
     void Start()
     {
         controller = GetComponent<CharacterController>();
@@ -1165,20 +1186,49 @@ public class MultiverseAllInOneGame : NetworkBehaviour
 
             if (GUI.Button(new Rect(Screen.width / 2 - 160, Screen.height / 2 - 28, 320, 36), "Host Online Multiplayer", btn))
             {
-                playMode = PlayMode.OnlineHost;
-                SyncUsername();
-                if (NetworkManager.Singleton != null) NetworkManager.Singleton.StartHost();
-                SyncNetworkState();
-                stage = GameStage.ParentArgument;
+                if (NetworkManager.Singleton == null)
+                {
+                    ShowBanner("Online play is not configured yet: add a NetworkManager and Unity Transport to the scene.");
+                }
+                else if (NetworkManager.Singleton.NetworkConfig.NetworkTransport == null)
+                {
+                    ShowBanner("Online play needs a configured Network Transport. Offline mode is still available.");
+                }
+                else
+                {
+                    playMode = PlayMode.OnlineHost;
+                    SyncUsername();
+                    if (NetworkManager.Singleton.StartHost())
+                    {
+                        SyncNetworkState();
+                        stage = GameStage.ParentArgument;
+                    }
+                    else
+                    {
+                        ShowBanner("Could not start host. Check the NetworkManager and transport settings.");
+                    }
+                }
             }
 
             if (GUI.Button(new Rect(Screen.width / 2 - 160, Screen.height / 2 + 16, 320, 36), "Join Online Multiplayer", btn))
             {
-                playMode = PlayMode.OnlineClient;
-                SyncUsername();
-                if (NetworkManager.Singleton != null) NetworkManager.Singleton.StartClient();
-                SyncNetworkState();
-                stage = GameStage.ParentArgument;
+                if (NetworkManager.Singleton == null || NetworkManager.Singleton.NetworkConfig.NetworkTransport == null)
+                {
+                    ShowBanner("Online play is not configured yet: add a NetworkManager and Unity Transport to the scene.");
+                }
+                else
+                {
+                    playMode = PlayMode.OnlineClient;
+                    SyncUsername();
+                    if (NetworkManager.Singleton.StartClient())
+                    {
+                        stage = GameStage.ParentArgument;
+                    }
+                    else
+                    {
+                        ShowBanner("Could not connect. Check the host address and Network Transport settings.");
+                    }
+                }
             }
 
             if (GUI.Button(new Rect(Screen.width / 2 - 160, Screen.height / 2 + 60, 320, 36), "Text Tutorial (T)", btn))
