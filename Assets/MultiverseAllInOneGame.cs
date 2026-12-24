@@ -231,15 +231,31 @@ public class MultiverseAllInOneGame : NetworkBehaviour
 
     void Awake()
     {
-        // The sample scene currently contains multiple copies of this controller.
-        // Keep one active instance so movement, UI, and input are not processed more than once.
-        if (activeInstance != null && activeInstance != this)
+        // Prefer the actual player object when the sample scene contains duplicate controllers.
+        if (activeInstance == null)
+        {
+            MultiverseAllInOneGame[] controllers =
+                FindObjectsByType<MultiverseAllInOneGame>(FindObjectsSortMode.None);
+
+            foreach (MultiverseAllInOneGame candidate in controllers)
+            {
+                if (candidate != null && string.Equals(candidate.gameObject.name, "player",
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    activeInstance = candidate;
+                    break;
+                }
+            }
+
+            if (activeInstance == null)
+                activeInstance = this;
+        }
+
+        if (activeInstance != this)
         {
             enabled = false;
             return;
         }
-
-        activeInstance = this;
     }
 
     void OnDestroy()
@@ -261,7 +277,137 @@ public class MultiverseAllInOneGame : NetworkBehaviour
         EnsureDefaultWeapon();
         InitializeAttacks();
         RecalculateStats(true);
+        EnsureOpeningSequenceObjects();
+        EnsureCombatVisuals();
         ApplyEnvironmentSkybox();
+    }
+
+    void EnsureOpeningSequenceObjects()
+    {
+        // The checked-in sample scene has no assigned character models or snake reference.
+        // Generate clear temporary stand-ins so the opening sequence is playable immediately.
+        if (boyModel == null)
+            boyModel = CreateAvatarStandIn("Generated Boy Avatar", new Color(0.18f, 0.48f, 0.95f), false);
+
+        if (girlModel == null)
+            girlModel = CreateAvatarStandIn("Generated Girl Avatar", new Color(0.82f, 0.32f, 0.72f), true);
+
+        boyModel.SetActive(heroGender == "Boy");
+        girlModel.SetActive(heroGender != "Boy");
+
+        if (snakeLocation == null)
+        {
+            GameObject snake = new GameObject("Generated Awakening Snake");
+            snake.transform.SetPositionAndRotation(
+                transform.position + transform.forward * 8f + Vector3.up * 0.05f,
+                Quaternion.LookRotation(-transform.forward));
+
+            CreateVisualPrimitive(PrimitiveType.Capsule, "Snake Body", snake.transform,
+                new Vector3(0f, 0.16f, 0f), new Vector3(0.22f, 0.22f, 0.7f),
+                new Color(0.12f, 0.42f, 0.2f), Quaternion.Euler(90f, 0f, 0f));
+            CreateVisualPrimitive(PrimitiveType.Sphere, "Snake Head", snake.transform,
+                new Vector3(0f, 0.2f, 0.52f), new Vector3(0.34f, 0.25f, 0.34f),
+                new Color(0.18f, 0.58f, 0.24f), Quaternion.identity);
+            CreateVisualPrimitive(PrimitiveType.Sphere, "Snake Left Eye", snake.transform,
+                new Vector3(-0.11f, 0.29f, 0.62f), Vector3.one * 0.055f,
+                Color.yellow, Quaternion.identity);
+            CreateVisualPrimitive(PrimitiveType.Sphere, "Snake Right Eye", snake.transform,
+                new Vector3(0.11f, 0.29f, 0.62f), Vector3.one * 0.055f,
+                Color.yellow, Quaternion.identity);
+
+            snakeLocation = snake.transform;
+        }
+
+        if (attackSpawnPoint == null)
+        {
+            GameObject spawn = new GameObject("Generated Attack Spawn Point");
+            spawn.transform.SetParent(transform, false);
+            spawn.transform.localPosition = new Vector3(0f, 1.15f, 0.8f);
+            attackSpawnPoint = spawn.transform;
+        }
+    }
+
+    GameObject CreateAvatarStandIn(string avatarName, Color bodyColor, bool addHair)
+    {
+        GameObject root = new GameObject(avatarName);
+        root.transform.SetParent(transform, false);
+        root.transform.localPosition = Vector3.zero;
+
+        CreateVisualPrimitive(PrimitiveType.Capsule, "Body", root.transform,
+            new Vector3(0f, 0.92f, 0f), new Vector3(0.72f, 0.92f, 0.48f),
+            bodyColor, Quaternion.identity);
+        CreateVisualPrimitive(PrimitiveType.Sphere, "Head", root.transform,
+            new Vector3(0f, 1.88f, 0f), new Vector3(0.34f, 0.38f, 0.34f),
+            new Color(0.78f, 0.61f, 0.47f), Quaternion.identity);
+        CreateVisualPrimitive(PrimitiveType.Capsule, "Left Arm", root.transform,
+            new Vector3(-0.43f, 0.98f, 0f), new Vector3(0.2f, 0.5f, 0.2f),
+            bodyColor * 0.85f, Quaternion.Euler(0f, 0f, -12f));
+        CreateVisualPrimitive(PrimitiveType.Capsule, "Right Arm", root.transform,
+            new Vector3(0.43f, 0.98f, 0f), new Vector3(0.2f, 0.5f, 0.2f),
+            bodyColor * 0.85f, Quaternion.Euler(0f, 0f, 12f));
+        if (addHair)
+        {
+            CreateVisualPrimitive(PrimitiveType.Sphere, "Hair", root.transform,
+                new Vector3(0f, 2.08f, -0.04f), new Vector3(0.38f, 0.25f, 0.38f),
+                new Color(0.16f, 0.09f, 0.05f), Quaternion.identity);
+        }
+
+        root.SetActive(false);
+        return root;
+    }
+
+    GameObject CreateVisualPrimitive(PrimitiveType type, string objectName, Transform parent,
+        Vector3 localPosition, Vector3 localScale, Color color, Quaternion localRotation)
+    {
+        GameObject visual = GameObject.CreatePrimitive(type);
+        visual.name = objectName;
+        visual.transform.SetParent(parent, false);
+        visual.transform.localPosition = localPosition;
+        visual.transform.localScale = localScale;
+        visual.transform.localRotation = localRotation;
+
+        Collider visualCollider = visual.GetComponent<Collider>();
+        if (visualCollider != null)
+            Destroy(visualCollider);
+
+        Renderer visualRenderer = visual.GetComponent<Renderer>();
+        if (visualRenderer != null)
+        {
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) shader = Shader.Find("Standard");
+            if (shader != null)
+            {
+                Material material = new Material(shader);
+                material.color = color;
+                visualRenderer.material = material;
+            }
+        }
+
+        return visual;
+    }
+
+    void EnsureCombatVisuals()
+    {
+        if (weaponAuraEffect == null)
+        {
+            GameObject aura = new GameObject("Generated Weapon Charge Aura");
+            aura.transform.SetParent(transform, false);
+            aura.transform.localPosition = new Vector3(0f, 1f, 0f);
+            ParticleSystem particles = aura.AddComponent<ParticleSystem>();
+            var main = particles.main;
+            main.loop = true;
+            main.startLifetime = 0.55f;
+            main.startSpeed = 0.7f;
+            main.startSize = 0.12f;
+            main.startColor = new Color(0.25f, 0.75f, 1f, 0.8f);
+            var emission = particles.emission;
+            emission.rateOverTime = 36f;
+            var shape = particles.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.85f;
+            weaponAuraEffect = aura;
+            aura.SetActive(false);
+        }
     }
 
     void EnsureDefaultWeapon()
@@ -811,14 +957,73 @@ public class MultiverseAllInOneGame : NetworkBehaviour
 
     void SpawnProjectileVisual(float scaleMultiplier)
     {
-        if (projectilePrefab == null) return;
         Transform origin = attackSpawnPoint != null ? attackSpawnPoint : transform;
-        Vector3 spawnPos = origin.position + origin.forward * 1.5f + Vector3.up * 1f;
-        GameObject proj = Instantiate(projectilePrefab, spawnPos, origin.rotation);
+        Vector3 spawnPos = origin.position + origin.forward * 1.5f + Vector3.up * 0.35f;
+        GameObject proj;
+
+        if (projectilePrefab != null)
+        {
+            proj = Instantiate(projectilePrefab, spawnPos, origin.rotation);
+        }
+        else
+        {
+            // A visible fallback projectile keeps combat readable before custom VFX are assigned.
+            proj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            proj.name = activePower + " Projectile";
+            proj.transform.SetPositionAndRotation(spawnPos, origin.rotation);
+            Collider projectileCollider = proj.GetComponent<Collider>();
+            if (projectileCollider != null) projectileCollider.isTrigger = true;
+
+            Renderer renderer = proj.GetComponent<Renderer>();
+            if (renderer != null)
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+                if (shader == null) shader = Shader.Find("Standard");
+                if (shader != null)
+                {
+                    Material material = new Material(shader);
+                    material.color = GetPowerColor(activePower);
+                    renderer.material = material;
+                }
+            }
+
+            Light glow = proj.AddComponent<Light>();
+            glow.color = GetPowerColor(activePower);
+            glow.range = 4f;
+            glow.intensity = 1.5f;
+        }
+
         proj.transform.localScale *= scaleMultiplier;
         Rigidbody rb = proj.GetComponent<Rigidbody>();
-        if (rb != null) rb.linearVelocity = origin.forward * 22f;
+        if (rb == null) rb = proj.AddComponent<Rigidbody>();
+        rb.useGravity = false;
+        rb.linearVelocity = origin.forward * 22f;
         Destroy(proj, 3f);
+    }
+
+    Color GetPowerColor(PowerType power)
+    {
+        switch (power)
+        {
+            case PowerType.Fire: return new Color(1f, 0.25f, 0.04f);
+            case PowerType.Water: return new Color(0.1f, 0.55f, 1f);
+            case PowerType.Wind: return new Color(0.65f, 0.95f, 1f);
+            case PowerType.Earth: return new Color(0.48f, 0.3f, 0.16f);
+            case PowerType.Nature: return new Color(0.2f, 0.85f, 0.25f);
+            case PowerType.Plasma: return new Color(0.8f, 0.2f, 1f);
+            case PowerType.Light: return new Color(1f, 0.95f, 0.4f);
+            case PowerType.Sand: return new Color(0.86f, 0.68f, 0.35f);
+            case PowerType.Ice: return new Color(0.45f, 0.9f, 1f);
+            case PowerType.Lava: return new Color(1f, 0.22f, 0.02f);
+            case PowerType.Shadow: return new Color(0.18f, 0.08f, 0.28f);
+            case PowerType.Gravity: return new Color(0.35f, 0.2f, 0.75f);
+            case PowerType.Time: return new Color(0.95f, 0.75f, 0.25f);
+            case PowerType.Sound: return new Color(0.15f, 0.95f, 0.8f);
+            case PowerType.Cosmic: return new Color(0.3f, 0.35f, 1f);
+            case PowerType.BlackHole: return new Color(0.12f, 0.04f, 0.2f);
+            case PowerType.Sun: return new Color(1f, 0.55f, 0.05f);
+            default: return new Color(0.2f, 0.75f, 1f);
+        }
     }
 
     void UseWeaponAttack()
