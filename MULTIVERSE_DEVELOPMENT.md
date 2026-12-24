@@ -30,7 +30,7 @@ This repository is a playable prototype foundation, not a finished production ga
 4. **Voice:** the current voice feature plays an assigned AudioClip and writes a chat-log line. It is not live microphone voice chat.
 5. **Combat:** runtime combatants now have health and simple pursuit behaviour, but still need authored animation/hit reactions, ranged attacks, boss phases, navigation/obstacle avoidance, tuning and server-authoritative network replication.
 6. **Persistence:** offline progress uses a versioned local `PlayerPrefs` JSON save. Production needs cloud/profile storage, account binding, backup/restore, encryption where appropriate, and tested schema migrations.
-7. **Build validation:** Windows, Android and Web builds must be compiled and tested in Unity Editor on a machine with the corresponding modules installed. No build has been run from this repository automation.
+7. **Build validation:** Windows, Android and Web builds must be compiled and tested in Unity Editor on a machine with the corresponding modules installed. No build has been run from this repository automation. No build has been run from this repository automation.
 
 ## First setup in Unity
 
