@@ -1089,14 +1089,22 @@ public class MultiverseAllInOneGame : NetworkBehaviour
     {
         if (!showMobileControls) return;
 
+        // Four-direction touch movement. RepeatButton keeps movement active while held.
         if (GUI.RepeatButton(new Rect(20, Screen.height - 395, 58, 42), "Fwd")) mobileMoveZ = 1f;
         else if (GUI.RepeatButton(new Rect(20, Screen.height - 348, 58, 42), "Back")) mobileMoveZ = -1f;
         else if (!Input.GetKey(KeyCode.W) && !Input.GetKey(KeyCode.S) &&
                  !Input.GetKey(KeyCode.UpArrow) && !Input.GetKey(KeyCode.DownArrow)) mobileMoveZ = 0f;
 
-        if (GUI.RepeatButton(new Rect(84, Screen.height - 372, 56, 42), "Right")) mobileMoveX = 1f;
+        if (GUI.RepeatButton(new Rect(84, Screen.height - 372, 58, 42), "Left")) mobileMoveX = -1f;
+        else if (GUI.RepeatButton(new Rect(148, Screen.height - 372, 58, 42), "Right")) mobileMoveX = 1f;
         else if (!Input.GetKey(KeyCode.A) && !Input.GetKey(KeyCode.D) &&
                  !Input.GetKey(KeyCode.LeftArrow) && !Input.GetKey(KeyCode.RightArrow)) mobileMoveX = 0f;
+
+        if (GUI.Button(new Rect( Screen.width - 268, Screen.height - 466, 120, 34), "Jump", btn) &&
+            !isFlying && controller != null && controller.isGrounded)
+        {
+            velocity.y = 8.5f;
+        }
 
         if (GUI.Button(new Rect(Screen.width - 140, Screen.height - 466, 120, 34), "Attack", btn))
             UseWeaponAttack();
