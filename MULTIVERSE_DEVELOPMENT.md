@@ -13,7 +13,8 @@
 - Character selection state, opening dialogue, snake-awakening flow and power selection.
 - Third-person movement, jumping, camera orbit and zoom, and flight.
 - Eighteen power types, charged attacks, a ten-slot attack bar, weapons, instruments, XP, levels and stat points.
-- Basic enemy/boss target detection, rewards, checkpoint respawn, alien dialogue and befriending.
+- Modular runtime enemy/boss combatants with health, pursuit behaviour, damage and defeat rewards; alien NPCs remain non-hostile until combat is initiated.
+- Versioned local offline campaign saves for level, XP, stats, currency, powers, weapons, attacks, universe and checkpoint progress. Saves periodically and when the app pauses or quits.
 - Universe index and skybox switching hooks.
 - Basic chat log and voice-callout audio-clip hook.
 - Runtime stand-ins for the player, awakening snake, charge aura and projectiles when scene references are not assigned.
@@ -27,9 +28,9 @@ This repository is a playable prototype foundation, not a finished production ga
 2. **World art:** the sample scene still needs a designed terrain, environment props, buildings, lighting, skyboxes and collision/navigation setup. The current skybox array is a hook, not fifty authored worlds.
 3. **Multiplayer:** the scene currently has no NetworkManager. Host/Join now reports this instead of silently pretending to connect. A NetworkManager, Unity Transport, registered player prefab and connection configuration are required. The current room code is only displayed in chat; it is not a matchmaking or Relay join code.
 4. **Voice:** the current voice feature plays an assigned AudioClip and writes a chat-log line. It is not live microphone voice chat.
-5. **Combat:** the current target system is a prototype hit/destroy/reward loop. It still needs enemy health, attack cooldowns, hit reactions, AI, boss phases, damage authority and network replication.
-6. **Persistence:** progress is not yet saved to a profile or cloud save.
-7. **Build validation:** Windows, Android and Web builds must be compiled and tested in Unity Editor on a machine with the corresponding modules installed.
+5. **Combat:** runtime combatants now have health and simple pursuit behaviour, but still need authored animation/hit reactions, ranged attacks, boss phases, navigation/obstacle avoidance, tuning and server-authoritative network replication.
+6. **Persistence:** offline progress uses a versioned local `PlayerPrefs` JSON save. Production needs cloud/profile storage, account binding, backup/restore, encryption where appropriate, and tested schema migrations.
+7. **Build validation:** Windows, Android and Web builds must be compiled and tested in Unity Editor on a machine with the corresponding modules installed. No build has been run from this repository automation.
 
 ## First setup in Unity
 
