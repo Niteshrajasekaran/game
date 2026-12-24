@@ -283,9 +283,49 @@ public class MultiverseAllInOneGame : NetworkBehaviour
         EnsureDefaultWeapon();
         InitializeAttacks();
         RecalculateStats(true);
+        MultiverseSaveSystem.Load(this);
         EnsureOpeningSequenceObjects();
         EnsureCombatVisuals();
+        EnsureCombatants();
         ApplyEnvironmentSkybox();
+        InvokeRepeating(nameof(SaveProgress), 30f, 30f);
+    }
+
+    void EnsureCombatants()
+    {
+        // Convert scene placeholder targets into reusable gameplay actors at runtime.
+        Collider[] colliders = FindObjectsByType<Collider>(FindObjectsSortMode.None);
+        HashSet<GameObject> configured = new HashSet<GameObject>();
+
+        foreach (Collider targetCollider in colliders)
+        {
+            if (targetCollider == null) continue;
+            GameObject target = targetCollider.transform.root.gameObject;
+            if (!configured.Add(target)) continue;
+
+            string targetTag = target.tag;
+            if (targetTag != "Enemy" && targetTag != "Boss" && targetTag != "Alien") continue;
+
+            MultiverseCombatant combatant = target.GetComponent<MultiverseCombatant>();
+            if (combatant == null) combatant = target.AddComponent<MultiverseCombatant>();
+            combatant.Configure(targetTag == "Boss", targetTag != "Alien", transform);
+        }
+    }
+
+    public void SaveProgress()
+    {
+        if (playMode == PlayMode.Offline || !IsMultiplayerActive())
+            MultiverseSaveSystem.Save(this);
+    }
+
+    void OnApplicationPause(bool paused)
+    {
+        if (paused) SaveProgress();
+    }
+
+    void OnApplicationQuit()
+    {
+        SaveProgress();
     }
 
     void EnsureOpeningSequenceObjects()
@@ -1067,7 +1107,8 @@ public class MultiverseAllInOneGame : NetworkBehaviour
             bool isBoss = hit.collider.CompareTag("Boss");
             if (isBoss || hit.collider.CompareTag("Alien") || hit.collider.CompareTag("Enemy"))
             {
-                ResolveTargetDefeat(hit.collider.gameObject, dmg, isBoss);
+                if (ApplyCombatDamage(hit.collider.gameObject, dmg, isBoss))
+                    ResolveTargetDefeat(hit.collider.gameObject, dmg, isBoss);
                 return;
             }
         }
@@ -1082,11 +1123,26 @@ public class MultiverseAllInOneGame : NetworkBehaviour
                 bool isBoss = col.CompareTag("Boss");
                 if (isBoss || col.CompareTag("Alien") || col.CompareTag("Enemy"))
                 {
-                    ResolveTargetDefeat(col.gameObject, dmg, isBoss);
+                    if (ApplyCombatDamage(col.gameObject, dmg, isBoss))
+                        ResolveTargetDefeat(col.gameObject, dmg, isBoss);
                     break;
                 }
             }
         }
+    }
+
+    bool ApplyCombatDamage(GameObject target, int damage, bool isBoss)
+    {
+        if (target == null) return false;
+
+        MultiverseCombatant combatant = target.GetComponent<MultiverseCombatant>();
+        if (combatant == null)
+        {
+            combatant = target.AddComponent<MultiverseCombatant>();
+            combatant.Configure(isBoss, target.tag != "Alien", transform);
+        }
+
+        return combatant.ApplyDamage(Mathf.Max(1, damage));
     }
 
     void ResolveTargetDefeat(GameObject target, int dmg, bool isBoss)
