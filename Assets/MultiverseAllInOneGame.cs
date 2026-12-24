@@ -231,7 +231,13 @@ public class MultiverseAllInOneGame : NetworkBehaviour
 
     void Awake()
     {
-        // Prefer the actual player object when the sample scene contains duplicate controllers.
+        // Network player prefab instances are allowed to run independently on their owning clients.
+        // The sample scene's non-prefab duplicates are reduced to one controller.
+        bool isNetworkPlayerInstance = gameObject.name.EndsWith("(Clone)", StringComparison.Ordinal);
+
+        if (isNetworkPlayerInstance)
+            return;
+
         if (activeInstance == null)
         {
             MultiverseAllInOneGame[] controllers =
@@ -239,8 +245,8 @@ public class MultiverseAllInOneGame : NetworkBehaviour
 
             foreach (MultiverseAllInOneGame candidate in controllers)
             {
-                if (candidate != null && string.Equals(candidate.gameObject.name, "player",
-                    StringComparison.OrdinalIgnoreCase))
+                if (candidate != null && !candidate.gameObject.name.EndsWith("(Clone)", StringComparison.Ordinal) &&
+                    string.Equals(candidate.gameObject.name, "player", StringComparison.OrdinalIgnoreCase))
                 {
                     activeInstance = candidate;
                     break;
