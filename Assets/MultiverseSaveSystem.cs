@@ -106,6 +106,7 @@ public static class MultiverseSaveSystem
             if (!string.IsNullOrEmpty(data.activeInstrument)) game.activeInstrument = data.activeInstrument;
 
             game.unlockedPowers.Clear();
+            if (data.unlockedPowers != null)
             foreach (int power in data.unlockedPowers)
             {
                 if (power >= 0 && power < Enum.GetValues(typeof(MultiverseAllInOneGame.PowerType)).Length)
